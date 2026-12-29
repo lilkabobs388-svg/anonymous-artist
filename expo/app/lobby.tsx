@@ -4,7 +4,7 @@ import { ActivityIndicator, Text, View } from "react-native";
 
 import { SettingsForm } from "@/components/game/SettingsForm";
 import { Body, Caption, Display, PlayerRow, PrimaryButton, Screen, secondsLabel, TextButton, TileWord } from "@/components/game/ui";
-import { MAX_PLAYERS, MIN_PLAYERS } from "@/lib/game/rules";
+import { judgeOptionAllowed, MAX_PLAYERS, MIN_PLAYERS } from "@/lib/game/rules";
 import { useGame } from "@/lib/game/store";
 import { success } from "@/lib/haptics";
 import { useThemeColors } from "@/lib/theme";
@@ -35,13 +35,15 @@ export default function LobbyScreen() {
 
   const host = game.players.find((p) => p.isHost);
   const count = game.players.length;
-  const artists = count - game.settings.judges;
   const blocked =
-    count < MIN_PLAYERS
-      ? `The game needs at least ${MIN_PLAYERS} players.`
-      : artists < 2
-        ? `With ${count} players and ${game.settings.judges} judges only one drawing would be entered. That case is still undecided, so pick 2 judges or wait for one more player.`
-        : null;
+    waiting > 0
+      ? "Waiting for everyone to arrive."
+      : count < MIN_PLAYERS
+        ? `The game needs at least ${MIN_PLAYERS} players.`
+        : !judgeOptionAllowed(count, game.settings.judges)
+          ? `Not enough players for ${game.settings.judges} judges. Pick 2 judges so at least 2 artists draw.`
+          : null;
+  const prompts = [game.settings.category === "Mix" ? "All categories" : game.settings.category, game.settings.difficulty === "Mix" ? "every difficulty" : game.settings.difficulty.toLowerCase()].join(", ");
 
   return (
     <Screen
@@ -102,12 +104,13 @@ export default function LobbyScreen() {
       <View className="mt-group gap-item">
         <Display size={28}>This game</Display>
         {you.isHost ? (
-          <SettingsForm value={game.settings} onChange={updateSettings} />
+          <SettingsForm players={count + waiting} value={game.settings} onChange={updateSettings} />
         ) : (
           <View className="gap-inline">
             <Body>{`${game.settings.rounds} rounds`}</Body>
-            <Body>{`${game.settings.judges} judges each round, everyone else draws`}</Body>
+            <Body>{`${game.settings.judges} judges for the whole game, drawn at random`}</Body>
             <Body>{`${secondsLabel(game.settings.drawSeconds)} to draw`}</Body>
+            <Body>{`Prompts: ${prompts}`}</Body>
             <Caption className="mt-inline">{`${host?.name} set this up as the host.`}</Caption>
           </View>
         )}

@@ -5,13 +5,16 @@ import { View } from "react-native";
 import { SettingsForm } from "@/components/game/SettingsForm";
 import { Caption, Display, PrimaryButton, Screen } from "@/components/game/ui";
 import { Input } from "@/components/ui/Input";
-import { DEFAULT_SETTINGS, useGame, type Settings } from "@/lib/game/store";
+import { Chips } from "@/components/game/ui";
+import { judgeOptionAllowed } from "@/lib/game/rules";
+import { DEFAULT_ROOM_SIZE, DEFAULT_SETTINGS, ROOM_SIZES, useGame, type Settings } from "@/lib/game/store";
 import { success } from "@/lib/haptics";
 
 export default function CreateRoomScreen() {
   const { createRoom } = useGame();
   const [name, setName] = useState("");
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [roomSize, setRoomSize] = useState(DEFAULT_ROOM_SIZE);
   const ready = name.trim().length > 0;
 
   return (
@@ -23,7 +26,7 @@ export default function CreateRoomScreen() {
           disabled={!ready}
           onPress={() => {
             success();
-            createRoom(name.trim(), settings);
+            createRoom(name.trim(), settings, roomSize);
             router.replace("/lobby");
           }}
         />
@@ -48,7 +51,20 @@ export default function CreateRoomScreen() {
       </View>
 
       <View className="mt-group">
-        <SettingsForm value={settings} onChange={(patch) => setSettings((s) => ({ ...s, ...patch }))} />
+        <Chips
+          label="Players in this test room"
+          value={roomSize}
+          onChange={(size) => {
+            setRoomSize(size);
+            if (!judgeOptionAllowed(size, settings.judges)) setSettings((s) => ({ ...s, judges: 2 }));
+          }}
+          options={ROOM_SIZES.map((n) => ({ value: n, label: String(n) }))}
+          note="Prototype only: you plus simulated friends. A real room fills as 4 to 10 friends join."
+        />
+      </View>
+
+      <View className="mt-group">
+        <SettingsForm players={roomSize} value={settings} onChange={(patch) => setSettings((s) => ({ ...s, ...patch }))} />
       </View>
     </Screen>
   );

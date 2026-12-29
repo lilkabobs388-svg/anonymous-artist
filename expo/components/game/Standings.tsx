@@ -2,7 +2,7 @@ import { router } from "expo-router";
 import { Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 
-import { formatPoints, rankPlayers } from "@/lib/game/rules";
+import { formatPoints, HINT_COST, rankPlayers } from "@/lib/game/rules";
 import { useGame, type Player } from "@/lib/game/store";
 import { impact } from "@/lib/haptics";
 import { useThemeColors } from "@/lib/theme";
@@ -14,7 +14,9 @@ export function LeaderboardPhase() {
   const { game, round, you, nextRound } = useGame();
   const c = useThemeColors();
   if (!game || !round || !you) return null;
-  const seats = game.players.map((p) => p.id);
+  // Only artists are ranked: judges are fixed for the game and score nothing in this prototype.
+  const seats = game.players.map((p) => p.id).filter((id) => !game.judgeIds.includes(id));
+  const judges = game.players.filter((p) => game.judgeIds.includes(p.id));
   const standings = rankPlayers(seats, game.totals);
   const before = rankPlayers(seats, game.previousTotals);
   const last = round.number >= game.settings.rounds;
@@ -41,13 +43,14 @@ export function LeaderboardPhase() {
       <View className="mt-group">
         {standings.map((row, i) => {
           const player = game.players.find((p) => p.id === row.id) as Player;
-          const earned = round.entries.find((e) => e.artistId === row.id)?.points;
+          const earned = round.entries.find((e) => e.artistId === row.id)?.points ?? 0;
+          const hint = round.hints.includes(row.id);
           const moved = round.number > 1 ? (before.find((b) => b.id === row.id)?.rank ?? row.rank) - row.rank : 0;
           return (
             <View
               key={row.id}
               accessible
-              accessibilityLabel={`${row.rank}. ${player.name}, ${formatPoints(row.total)} points${earned === undefined ? ", judged this round" : `, ${formatPoints(earned)} this round`}`}
+              accessibilityLabel={`${row.rank}. ${player.name}, ${formatPoints(row.total)} points, ${formatPoints(earned)} this round${hint ? `, ${HINT_COST} spent on a hint` : ""}`}
               className={cn("min-h-[64px] flex-row items-center gap-item border-border py-stack", i < standings.length - 1 && "border-b-hairline")}
             >
               <View className="w-[30px]">
@@ -60,8 +63,9 @@ export function LeaderboardPhase() {
                 <Text className="text-[17px] font-semibold text-foreground" numberOfLines={1}>
                   {player.isYou ? `${player.name} (you)` : player.name}
                 </Text>
-                <Text className={cn("text-[15px]", earned === undefined ? "text-muted-foreground" : "font-semibold text-primary")}>
-                  {earned === undefined ? "Judged this round" : `+${formatPoints(earned)} this round`}
+                <Text className="text-[15px] font-semibold text-primary">
+                  {`+${formatPoints(earned)} this round`}
+                  {hint ? <Text className="font-normal text-muted-foreground">{`  −${HINT_COST} hint`}</Text> : null}
                 </Text>
               </View>
               {moved !== 0 ? (
@@ -77,7 +81,26 @@ export function LeaderboardPhase() {
           );
         })}
       </View>
+
+      <JudgeList judges={judges} />
     </Screen>
+  );
+}
+
+function JudgeList({ judges }: { judges: Player[] }) {
+  return (
+    <View className="mt-group gap-stack">
+      <Caption className="font-semibold">Judges this game</Caption>
+      <View className="flex-row flex-wrap gap-item">
+        {judges.map((p) => (
+          <View key={p.id} className="flex-row items-center gap-stack">
+            <Avatar player={p} size={32} />
+            <Text className="text-[17px] text-foreground">{p.isYou ? `${p.name} (you)` : p.name}</Text>
+          </View>
+        ))}
+      </View>
+      <Caption>Whether judges earn points is still undecided, so they aren't ranked here.</Caption>
+    </View>
   );
 }
 
@@ -91,7 +114,8 @@ export function FinalPhase() {
   const { game, you, rematch, leave } = useGame();
   const c = useThemeColors();
   if (!game || !you) return null;
-  const standings = rankPlayers(game.players.map((p) => p.id), game.totals);
+  const standings = rankPlayers(game.players.map((p) => p.id).filter((id) => !game.judgeIds.includes(id)), game.totals);
+  const judges = game.players.filter((p) => game.judgeIds.includes(p.id));
   const player = (id: string) => game.players.find((p) => p.id === id) as Player;
   const host = game.players.find((p) => p.isHost);
 
@@ -170,7 +194,8 @@ export function FinalPhase() {
           );
         })}
       </View>
-      {!you.isHost && host ? <Caption className="mt-item text-center">{`A rematch keeps everyone in the room and resets the scores. In a live game ${host.name} sets it up.`}</Caption> : null}
+      <JudgeList judges={judges} />
+      {!you.isHost && host ? <Caption className="mt-item text-center">{`A rematch keeps everyone in the room, resets the scores and draws new judges. In a live game ${host.name} sets it up.`}</Caption> : null}
     </Screen>
   );
 }

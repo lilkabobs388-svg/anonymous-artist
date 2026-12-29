@@ -29,7 +29,7 @@ export default function HomeScreen() {
         <Image source={require("../assets/home-art.png")} style={{ width: 232, height: 232 }} contentFit="contain" accessibilityLabel="A blank canvas on an easel wearing a disguise" />
       </View>
       <Display size={52}>{"Anonymous\nArtist"}</Display>
-      <Body className="mt-stack text-muted-foreground">A private drawing contest for 4 to 12 friends. Draw in secret, get judged blind.</Body>
+      <Body className="mt-stack text-muted-foreground">A private drawing contest for 4 to 10 friends. Draw in secret, get judged blind.</Body>
 
       {game ? (
         <Pressable

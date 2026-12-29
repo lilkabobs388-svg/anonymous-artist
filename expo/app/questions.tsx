@@ -6,9 +6,11 @@ const QUESTIONS = [
   ["An artist has no drawing when the timer ends", "The empty canvas is entered as it is and says so."],
   ["A judge disconnects or doesn't finish judging", "Not shown: simulated judges always finish."],
   ["The host leaves for good", "Not shown: the host stays for the whole game."],
-  ["Whether judges earn points", "Judges score nothing in the round they judge, and each screen says so."],
+  ["Whether an artist can buy more than one hint in a round", "One hint per round: once bought, the reference picture can be reopened for free."],
+  ["Whether judges earn points", "Judges are fixed for the whole game, score nothing and are listed beside the leaderboard rather than ranked."],
+  ["A game is longer than the prompts matching the host's category and difficulty", "Topped up from the same category, then the rest of the library; the setup screen says how many."],
   ["Whether spectators can join a game in progress", "Not shown: nobody joins after the game starts."],
-  ["Only one eligible drawing is submitted", "The lobby won't start a game that would leave a single artist."],
+  ["Only one eligible drawing is submitted", "Not shown: every game has at least 2 artists and simulated artists always submit."],
   ["A player leaves during a round", "Not shown: simulated players stay to the end."],
 ];
 

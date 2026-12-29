@@ -1,10 +1,12 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { doodle, hash, PROMPTS, seeded, type Stroke } from "./doodles";
-import { pickJudges, scoreRound } from "./rules";
+import { doodle, hash, seeded, type Stroke } from "./doodles";
+import { HINT_PICTURES } from "./hints.gen";
+import { pickPrompts, type Category, type Difficulty, type Prompt } from "./prompts";
+import { drawJudges, HINT_COST, hintBlocked, judgeOptionAllowed, scoreRound } from "./rules";
 
 export type Player = { id: string; name: string; isHost: boolean; isYou: boolean; color: string };
-export type Settings = { rounds: number; judges: number; drawSeconds: number };
+export type Settings = { rounds: number; judges: number; drawSeconds: number; category: Category | "Mix"; difficulty: Difficulty | "Mix" };
 export type Entry = {
   artistId: string;
   /** Neutral tag shown while judging; shuffled, so it says nothing about who drew it or when. */
@@ -15,7 +17,19 @@ export type Entry = {
   place: number;
   points: number;
 };
-export type Round = { number: number; promptIndex: number; prompt: string; judgeIds: string[]; artistIds: string[]; entries: Entry[]; deadline: number };
+export type Round = {
+  number: number;
+  promptId: string;
+  prompt: string;
+  category: Category;
+  difficulty: Difficulty;
+  judgeIds: string[];
+  artistIds: string[];
+  entries: Entry[];
+  deadline: number;
+  /** Players who bought the hint this round. */
+  hints: string[];
+};
 export type Phase = "lobby" | "roles" | "draw" | "submitted" | "judging" | "results" | "leaderboard" | "final";
 export type Game = {
   code: string;
@@ -25,15 +39,22 @@ export type Game = {
   bench: Player[];
   settings: Settings;
   phase: Phase;
+  /** The judges for this whole game, drawn once when it starts. */
+  judgeIds: string[];
+  /** One prompt per round, picked when the game starts. */
+  prompts: Prompt[];
   rounds: Round[];
   totals: Record<string, number>;
+  /** Totals as the current round began, before its hints and points. */
   previousTotals: Record<string, number>;
-  judgeCounts: Record<string, number>;
 };
 
-export const DEFAULT_SETTINGS: Settings = { rounds: 5, judges: 2, drawSeconds: 90 };
+export const DEFAULT_SETTINGS: Settings = { rounds: 5, judges: 2, drawSeconds: 90, category: "Mix", difficulty: "Mix" };
+/** Prototype only: how many players a test room fills with, the host included. */
+export const ROOM_SIZES = [4, 5, 6, 8, 10];
+export const DEFAULT_ROOM_SIZE = 6;
 export const SAMPLE_ROOM = "DRAW";
-export const ROUND_CHOICES = [3, 4, 5];
+export const ROUND_CHOICES = [5, 7, 10];
 export const JUDGE_CHOICES = [2, 3];
 export const TIME_CHOICES = [30, 60, 90, 120];
 
@@ -63,7 +84,8 @@ function shuffled<T>(items: T[], rand: () => number): T[] {
 
 function newRound(game: Game, index: number): Round {
   const seats = game.players.map((p) => p.id);
-  const judgeIds = pickJudges(seats, game.judgeCounts, game.settings.judges);
+  const judgeIds = game.judgeIds;
+  const prompt = game.prompts[index];
   const artistIds = seats.filter((id) => !judgeIds.includes(id));
   const rand = seeded(hash(`${game.code}-${game.session}-${index}`));
   const entries = shuffled(artistIds, rand).map((artistId, i): Entry => {
@@ -71,14 +93,14 @@ function newRound(game: Game, index: number): Round {
     return {
       artistId,
       label: String.fromCharCode(65 + i),
-      strokes: player?.isYou ? [] : doodle(index, hash(`${game.code}-${game.session}-${index}-${artistId}`)),
+      strokes: player?.isYou ? [] : doodle(prompt.id, hash(`${game.code}-${game.session}-${index}-${artistId}`)),
       ratings: {},
       average: 0,
       place: 0,
       points: 0,
     };
   });
-  return { number: index + 1, promptIndex: index, prompt: PROMPTS[index % PROMPTS.length], judgeIds, artistIds, entries, deadline: 0 };
+  return { number: index + 1, promptId: prompt.id, prompt: prompt.text, category: prompt.category, difficulty: prompt.difficulty, judgeIds, artistIds, entries, deadline: 0, hints: [] };
 }
 
 function closeRound(game: Game): Game {
@@ -103,15 +125,11 @@ function closeRound(game: Game): Game {
   });
   const totals = { ...game.totals };
   for (const e of entries) totals[e.artistId] = (totals[e.artistId] ?? 0) + e.points;
-  const judgeCounts = { ...game.judgeCounts };
-  for (const id of round.judgeIds) judgeCounts[id] = (judgeCounts[id] ?? 0) + 1;
   return {
     ...game,
     phase: "results",
     rounds: [...game.rounds.slice(0, -1), { ...round, entries }],
-    previousTotals: game.totals,
     totals,
-    judgeCounts,
   };
 }
 
@@ -121,12 +139,14 @@ type Store = {
   round: Round | undefined;
   /** The canvas in progress, kept while the artist steps away from the screen. */
   draft: { current: { key: string; strokes: Stroke[] } };
-  createRoom: (name: string, settings: Settings) => void;
+  createRoom: (name: string, settings: Settings, roomSize: number) => void;
   joinRoom: (code: string, name: string) => boolean;
   seatNext: () => void;
   updateSettings: (patch: Partial<Settings>) => void;
   startGame: () => void;
   beginDrawing: () => void;
+  /** Spends the hint cost from your total and reveals this round's reference picture. */
+  buyHint: () => void;
   submitDrawing: (strokes: Stroke[]) => void;
   artistsDone: () => void;
   rate: (label: string, value: number) => void;
@@ -152,18 +172,19 @@ export function GameProvider({ children }: { children: ReactNode }) {
       you,
       round,
       draft,
-      createRoom: (name, settings) =>
+      createRoom: (name, settings, roomSize) =>
         setGame({
           code: roomCode(),
           session: 1,
           players: [{ id: "you", name, isHost: true, isYou: true, color: SEAT_COLORS[0] }],
-          bench: [0, 1, 2, 3, 4].map((i) => friend(i, i + 1)),
+          bench: Array.from({ length: roomSize - 1 }, (_, i) => friend(i, i + 1)),
           settings,
           phase: "lobby",
+          judgeIds: [],
+          prompts: [],
           rounds: [],
           totals: {},
           previousTotals: {},
-          judgeCounts: {},
         }),
       joinRoom: (code, name) => {
         if (code.trim().toUpperCase() !== SAMPLE_ROOM) return false;
@@ -180,16 +201,37 @@ export function GameProvider({ children }: { children: ReactNode }) {
           bench: [friend(4, 5)],
           settings: DEFAULT_SETTINGS,
           phase: "lobby",
+          judgeIds: [],
+          prompts: [],
           rounds: [],
           totals: {},
           previousTotals: {},
-          judgeCounts: {},
         });
         return true;
       },
       seatNext: () => update((g) => (g.bench.length ? { ...g, players: [...g.players, g.bench[0]], bench: g.bench.slice(1) } : g)),
       updateSettings: (patch) => update((g) => ({ ...g, settings: { ...g.settings, ...patch } })),
-      startGame: () => update((g) => ({ ...g, bench: [], phase: "roles", rounds: [newRound(g, 0)] })),
+      startGame: () =>
+        update((g) => {
+          if (g.phase !== "lobby") return g;
+          const seats = g.players.map((p) => p.id);
+          const judges = judgeOptionAllowed(seats.length, g.settings.judges) ? g.settings.judges : 2;
+          // Judges are drawn once here and stay for every round of this game.
+          const started = { ...g, bench: [], judgeIds: drawJudges(seats, judges, Math.random), prompts: pickPrompts(g.settings, g.settings.rounds, Math.random) };
+          return { ...started, phase: "roles", rounds: [newRound(started, 0)] };
+        }),
+      buyHint: () =>
+        update((g) => {
+          const current = g.rounds[g.rounds.length - 1];
+          if (g.phase !== "draw" || !current) return g;
+          const total = g.totals.you ?? 0;
+          if (hintBlocked({ isJudge: current.judgeIds.includes("you"), total, boughtThisRound: current.hints.includes("you") })) return g;
+          return {
+            ...g,
+            totals: { ...g.totals, you: total - HINT_COST },
+            rounds: [...g.rounds.slice(0, -1), { ...current, hints: [...current.hints, "you"] }],
+          };
+        }),
       beginDrawing: () =>
         update((g) => {
           const current = g.rounds[g.rounds.length - 1];
@@ -214,9 +256,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
       finishRound: () => update((g) => (g.phase === "submitted" || g.phase === "judging" ? closeRound(g) : g)),
       showLeaderboard: () => update((g) => ({ ...g, phase: "leaderboard" })),
       nextRound: () =>
-        update((g) => (g.rounds.length >= g.settings.rounds ? { ...g, phase: "final" } : { ...g, phase: "roles", rounds: [...g.rounds, newRound(g, g.rounds.length)] })),
+        update((g) => {
+          if (g.rounds.length >= g.settings.rounds) return { ...g, phase: "final" };
+          // Roles don't change after round one, so later rounds go straight to the prompt.
+          const next = { ...newRound(g, g.rounds.length), deadline: Date.now() + g.settings.drawSeconds * 1000 };
+          return { ...g, phase: "draw", previousTotals: g.totals, rounds: [...g.rounds, next] };
+        }),
       rematch: () =>
-        update((g) => ({ ...g, session: g.session + 1, phase: "lobby", rounds: [], totals: {}, previousTotals: {}, judgeCounts: {} })),
+        update((g) => ({ ...g, session: g.session + 1, phase: "lobby", judgeIds: [], prompts: [], rounds: [], totals: {}, previousTotals: {} })),
       leave: () => setGame(null),
     };
   }, [game, update]);
@@ -228,4 +275,9 @@ export function useGame(): Store {
   const store = useContext(GameContext);
   if (!store) throw new Error("useGame needs GameProvider");
   return store;
+}
+
+/** The library's reference picture for a prompt. Never a player's drawing. */
+export function hintPicture(promptId: string): number | undefined {
+  return HINT_PICTURES[promptId];
 }

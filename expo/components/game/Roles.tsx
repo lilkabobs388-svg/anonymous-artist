@@ -46,11 +46,11 @@ export function RolesPhase() {
       <Animated.View entering={FadeInDown.duration(320)}>
         <View className="gap-item">
         <RoleBadge role={judging ? "judge" : "artist"} />
-        <Display size={44}>{judging ? "You're judging" : "You're drawing"}</Display>
+        <Display size={44}>{judging ? "You're a judge" : "You're an artist"}</Display>
         <Body className="text-muted-foreground">
           {judging
-            ? "You'll rate every drawing from 1 to 10 without knowing who made it."
-            : "Every artist gets the same prompt. The judges won't know which drawing is yours."}
+            ? "Judges were drawn at random and stay the same for every round. You'll rate each drawing from 1 to 10 without knowing who made it."
+            : "Judges were drawn at random and stay the same for every round. You draw every round, and they won't know which drawing is yours."}
         </Body>
         </View>
       </Animated.View>

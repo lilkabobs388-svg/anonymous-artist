@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { pickJudges, pointsForPosition, rankPlayers, scoreRound } from "./rules";
+import { drawJudges, hintBlocked, HINT_COST, judgeOptionAllowed, MAX_PLAYERS, pointsForPosition, rankPlayers, scoreRound } from "./rules";
 
 test("placement points follow the official table, 10th onward earns 1", () => {
   expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(pointsForPosition)).toEqual([20, 17, 15, 13, 11, 9, 7, 5, 3, 1, 1, 1]);
@@ -21,18 +21,34 @@ test("a tie for first and second gives 18.5 points each", () => {
   ]);
 });
 
-test("judges rotate so turns stay evenly spread", () => {
-  for (const [players, judges] of [[6, 2], [4, 2], [7, 3], [12, 3]] as const) {
-    const seats = Array.from({ length: players }, (_, i) => `p${i}`);
-    const counts: Record<string, number> = {};
-    for (let round = 0; round < 10; round++) {
-      const picked = pickJudges(seats, counts, judges);
+test("3 judges is unavailable with 4 players; both options work from 5 to 10", () => {
+  expect(judgeOptionAllowed(4, 2)).toBe(true);
+  expect(judgeOptionAllowed(4, 3)).toBe(false);
+  for (let players = 5; players <= MAX_PLAYERS; players++) {
+    expect(judgeOptionAllowed(players, 2)).toBe(true);
+    expect(judgeOptionAllowed(players, 3)).toBe(true);
+  }
+  expect(MAX_PLAYERS).toBe(10);
+});
+
+test("the draw picks the asked number of different judges from the room", () => {
+  const seats = ["a", "b", "c", "d", "e", "f"];
+  for (const judges of [2, 3]) {
+    for (let i = 0; i < 50; i++) {
+      const picked = drawJudges(seats, judges, Math.random);
+      expect(picked.length).toBe(judges);
       expect(new Set(picked).size).toBe(judges);
-      for (const id of picked) counts[id] = (counts[id] ?? 0) + 1;
-      const values = seats.map((id) => counts[id] ?? 0);
-      expect(Math.max(...values) - Math.min(...values)).toBeLessThanOrEqual(1);
+      expect(picked.every((id) => seats.includes(id))).toBe(true);
     }
   }
+});
+
+test("a hint costs 5 points and needs at least 5; judges can never buy one", () => {
+  expect(HINT_COST).toBe(5);
+  expect(hintBlocked({ isJudge: false, total: 5, boughtThisRound: false })).toBeNull();
+  expect(hintBlocked({ isJudge: false, total: 4.5, boughtThisRound: false })).toBe("points");
+  expect(hintBlocked({ isJudge: false, total: 0, boughtThisRound: false })).toBe("points");
+  expect(hintBlocked({ isJudge: true, total: 40, boughtThisRound: false })).toBe("judge");
 });
 
 test("equal totals share a rank", () => {

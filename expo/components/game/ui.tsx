@@ -117,11 +117,12 @@ export function Screen({ children, footer, underHeader = false, scroll = true }:
 }
 
 /** The top line of every game screen: where the game stands, and the way out to the home screen. */
-export function PlayHeader({ label }: { label: string }) {
+export function PlayHeader({ label, action }: { label: string; action?: ReactNode }) {
   const c = useThemeColors();
   return (
     <View className="mb-stack flex-row items-center justify-between">
       <RNText className="flex-1 text-[15px] font-semibold text-muted-foreground">{label}</RNText>
+      {action}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Step out to the home screen"
@@ -198,26 +199,42 @@ export function RoleBadge({ role }: { role: "judge" | "artist" }) {
   );
 }
 
-type ChipsProps<T> = { label: string; options: { value: T; label: string }[]; value: T; onChange: (value: T) => void };
+type ChipsProps<T> = {
+  label: string;
+  options: { value: T; label: string; disabled?: boolean }[];
+  value: T;
+  onChange: (value: T) => void;
+  /** Shown under the choices, for example why one of them is switched off. */
+  note?: string;
+  /** Lets many or long choices run onto more lines. */
+  wrap?: boolean;
+};
 
 /** A handful of choices, the picked one in yellow. */
-export function Chips<T extends string | number>({ label, options, value, onChange }: ChipsProps<T>) {
+export function Chips<T extends string | number>({ label, options, value, onChange, note, wrap }: ChipsProps<T>) {
   return (
     <View className="gap-stack">
       <RNText className="text-[15px] font-semibold text-muted-foreground">{label}</RNText>
-      <View accessibilityRole="radiogroup" accessibilityLabel={label} className="flex-row gap-stack">
+      <View accessibilityRole="radiogroup" accessibilityLabel={label} className={cn("flex-row gap-stack", wrap && "flex-wrap")}>
         {options.map((option) => {
           const selected = option.value === value;
           return (
             <Pressable
               key={String(option.value)}
               accessibilityRole="radio"
-              accessibilityState={{ selected }}
+              accessibilityLabel={option.disabled && note ? `${option.label}, ${note}` : option.label}
+              accessibilityState={{ selected, disabled: !!option.disabled }}
+              disabled={option.disabled}
               onPress={() => {
                 if (!selected) tick();
                 onChange(option.value);
               }}
-              className={cn("min-h-[48px] flex-1 items-center justify-center rounded-control active:opacity-70", selected ? "bg-primary" : "bg-secondary")}
+              className={cn(
+                "min-h-[48px] items-center justify-center rounded-control active:opacity-70",
+                wrap ? "min-w-[64px] px-4" : "flex-1",
+                selected ? "bg-primary" : "bg-secondary",
+                option.disabled && "opacity-40",
+              )}
             >
               <RNText
                 className={cn("text-[17px]", selected ? "text-primary-foreground" : "text-foreground")}
@@ -229,6 +246,7 @@ export function Chips<T extends string | number>({ label, options, value, onChan
           );
         })}
       </View>
+      {note ? <RNText className="text-[15px] text-muted-foreground">{note}</RNText> : null}
     </View>
   );
 }

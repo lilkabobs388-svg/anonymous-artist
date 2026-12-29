@@ -1,7 +1,8 @@
 // Approved gameplay rules. Pure logic: no React, no React Native.
 
 export const MIN_PLAYERS = 4;
-export const MAX_PLAYERS = 12;
+export const MAX_PLAYERS = 10;
+export const MIN_ARTISTS = 2;
 
 /** Points for 1st to 9th place; 10th onward earns 1. */
 export const PLACEMENT_POINTS = [20, 17, 15, 13, 11, 9, 7, 5, 3] as const;
@@ -29,18 +30,30 @@ export function scoreRound(entries: { id: string; average: number }[]): Scored[]
   return out;
 }
 
+/** A judge count is allowed only if it leaves at least two artists. */
+export function judgeOptionAllowed(players: number, judges: number): boolean {
+  return players - judges >= MIN_ARTISTS;
+}
+
 /**
- * Judges for the next round: the players who have judged least, in seat order, so turns rotate fairly.
- * `seats` is every player in seat order; `counts` is how often each has judged so far.
+ * The judges for a whole game, drawn by chance once when it starts. They stay the same every round;
+ * a new game or rematch draws again.
  */
-export function pickJudges(seats: string[], counts: Record<string, number>, judges: number): string[] {
-  const n = seats.length;
-  const start = (((n - judges) % n) + n) % n;
-  return seats
-    .map((id, seat) => ({ id, count: counts[id] ?? 0, order: (seat - start + n) % n }))
-    .sort((a, b) => a.count - b.count || a.order - b.order)
-    .slice(0, judges)
-    .map((s) => s.id);
+export function drawJudges(seats: string[], judges: number, rand: () => number): string[] {
+  const pool = [...seats];
+  const picked: string[] = [];
+  while (picked.length < judges && pool.length > 0) picked.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
+  return picked;
+}
+
+export const HINT_COST = 5;
+
+/** Why a player can't buy a hint right now, or null when they can. One hint per round is a stand-in, not a decision. */
+export function hintBlocked(p: { isJudge: boolean; total: number; boughtThisRound: boolean }): "judge" | "bought" | "points" | null {
+  if (p.isJudge) return "judge";
+  if (p.boughtThisRound) return "bought";
+  if (p.total < HINT_COST) return "points";
+  return null;
 }
 
 export type Standing = { id: string; total: number; rank: number };

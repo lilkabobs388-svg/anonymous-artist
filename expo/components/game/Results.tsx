@@ -123,7 +123,7 @@ export function ResultsPhase() {
         ))}
       </View>
 
-      <Caption className="mt-item">{`${judges.join(" and ")} judged this round. Whether judges earn points is still undecided, so they score nothing here.`}</Caption>
+      <Caption className="mt-item">{`${judges.join(", ")} judge every round of this game. Whether judges earn points is still undecided, so they score nothing here.`}</Caption>
     </Screen>
   );
 }

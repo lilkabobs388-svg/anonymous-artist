@@ -1,9 +1,11 @@
+import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Countdown } from "@/components/native";
 import { MARKERS, PAPER, type Stroke } from "@/lib/game/doodles";
+import { formatPoints, HINT_COST } from "@/lib/game/rules";
 import { useGame } from "@/lib/game/store";
 import { success, tick } from "@/lib/haptics";
 import { READABLE_WIDTH } from "@/lib/layout";
@@ -62,6 +64,8 @@ function ArtistCanvas() {
   const [brush, setBrush] = useState(BRUSHES[1].width);
 
   if (!game || !round) return null;
+  const hinted = round.hints.includes("you");
+  const points = game.totals.you ?? 0;
 
   const size = Math.max(220, Math.min(Math.min(windowWidth, READABLE_WIDTH) - 32, height - insets.top - insets.bottom - 348));
   const show = (next: Stroke[]) => {
@@ -95,7 +99,23 @@ function ArtistCanvas() {
 
   return (
     <Screen scroll={false} footer={<PrimaryButton label="Submit drawing" onPress={submit} />}>
-      <PlayHeader label={`Round ${round.number} of ${game.settings.rounds}`} />
+      <PlayHeader
+        label={`Round ${round.number} of ${game.settings.rounds} · ${formatPoints(points)} pts`}
+        action={
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={hinted ? "See your hint again" : `Hint, costs ${HINT_COST} points`}
+            onPress={() => {
+              tick();
+              router.push("/hint");
+            }}
+            className="min-h-[44px] flex-row items-center gap-inline rounded-full bg-secondary px-4 active:opacity-70"
+          >
+            <Icon name={hinted ? "photo" : "lightbulb.fill"} android={hinted ? "image" : "lightbulb"} size={17} color={c.primary} />
+            <Text className="text-[15px] font-bold text-foreground">{hinted ? "See hint" : `Hint · ${HINT_COST} pts`}</Text>
+          </Pressable>
+        }
+      />
       <View className="mb-item min-h-[58px] flex-row items-center gap-item px-inline">
         <View className="flex-1">
           <Display size={24} numberOfLines={2}>
@@ -200,7 +220,7 @@ function JudgeWaiting() {
       <View className="gap-item">
         <RoleBadge role="judge" />
         <Display size={38}>The artists are drawing</Display>
-        <Body className="text-muted-foreground">You're judging this round, so you sit this one out. Judging opens once every drawing is locked in.</Body>
+        <Body className="text-muted-foreground">You're a judge for this whole game, so you don't draw. Judging opens once every drawing is locked in.</Body>
       </View>
 
       <Paper className="mt-group gap-inline">
