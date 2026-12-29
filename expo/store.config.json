@@ -1,0 +1,36 @@
+{
+  "configVersion": 0,
+  "apple": {
+    "info": {
+      "en-US": {
+        "title": "Anonymous Artist: Draw Game",
+        "subtitle": "Party game with friends",
+        "description": "Gather your friends and see who can spot the anonymous artist.\n\nCreate a room, share it with your group, and meet up in the lobby. The host starts the game, and everyone takes a turn at the canvas.\n\nAnswer questions, ask for a hint when you are stuck, and see what each hint costs before you decide. Your running total is always shown, so you know where you stand.\n\nBuilt for quick rounds with a group. Create a game or join one in a few taps, with smooth animation and haptic feedback along the way.\n\nStart a room and see who can bluff their way through.",
+        "keywords": [
+          "multiplayer",
+          "lobby",
+          "room",
+          "guess",
+          "bluff",
+          "sketch",
+          "group",
+          "hint",
+          "questions",
+          "social",
+          "host",
+          "join"
+        ],
+        "promoText": ""
+      }
+    }
+  },
+  "play": {
+    "info": {
+      "en-US": {
+        "title": "Anonymous Artist",
+        "shortDescription": "A drawing party game: create a room, join friends, and find the artist.",
+        "fullDescription": "Anonymous Artist is a drawing party game for groups of friends. One person hosts, everyone else joins, and the round begins.\n\nCreate a room in a few taps and share it with your group. Friends can join from their own phones and gather in the lobby, where the host decides when to start. The game is built around short, social rounds that work well at get-togethers.\n\nDuring a round, players take turns drawing and answer questions about what is on the canvas. If you are stuck, you can ask for a hint. The cost of each hint is shown up front, along with your total, so you can decide whether it is worth it.\n\nThe interface is smooth and responsive, with animated transitions and haptic feedback that keep the action lively. Notifications help you get back to a game when it is your turn.\n\nHighlights:\n- Create a room as host, or join a friend's room\n- A lobby where the group gathers before the game\n- Question rounds for the whole group\n- Hints with a clear cost and a running total\n- Quick, easy setup for any group size\n\nGather your friends, pick up the pen, and see who can stay hidden. Download it and start a game tonight."
+      }
+    }
+  }
+}
