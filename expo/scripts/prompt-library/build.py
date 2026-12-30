@@ -6,7 +6,7 @@ Run from expo/ after generate.sh:  python3 scripts/prompt-library/build.py [raw 
 - writes lib/game/sketches.gen.json (prompt id -> sample strokes for simulated players)
 """
 import json, os, sys, warnings
-from PIL import Image
+from PIL import Image, ImageStat
 
 warnings.filterwarnings("ignore")
 sys.path.insert(0, os.path.dirname(__file__))
@@ -23,6 +23,10 @@ for i in ids:
 
 # Index every picture in the app, not only this run's, so a partial run unlinks nothing.
 bundled = sorted(f[:-5] for f in os.listdir("assets/hints") if f.endswith(".webp"))
+# Stop on a picture that is mostly dark: hints must be marker lines on white.
+dark = [i for i in bundled if ImageStat.Stat(Image.open(f"assets/hints/{i}.webp").convert("L")).mean[0] < 150]
+if dark:
+    sys.exit("Dark pictures, regenerate these: " + ", ".join(dark))
 lines = "".join(f'  "{i}": require("../../assets/hints/{i}.webp"),\n' for i in bundled)
 open("lib/game/hints.gen.ts", "w").write(
     "// Built by scripts/prompt-library/build.py. Do not edit by hand.\n"

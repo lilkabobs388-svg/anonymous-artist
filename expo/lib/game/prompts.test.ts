@@ -38,6 +38,6 @@ test("a chosen category and difficulty are respected, and a long game tops up fr
 });
 
 test("every prompt has a hint picture and a sample sketch", () => {
-  const missing = PROMPTS.filter((p) => !existsSync(join(import.meta.dir, "../../assets/hints", `${p.id}.webp`)) || !(p.id in sketches));
+  const missing = PROMPTS.filter((p) => !existsSync(join(import.meta.dir, "../../assets/hints", `${p.id}.webp`)) || !(sketches as Record<string, number[][]>)[p.id]?.length);
   expect(missing.map((p) => p.id)).toEqual([]);
 });
