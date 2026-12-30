@@ -22,6 +22,7 @@ export default function HomeScreen() {
         <>
           <PrimaryButton label="Create a room" onPress={() => router.push("/create")} />
           <QuietButton label="Join with a code" onPress={() => router.push("/join")} />
+          <TextButton label="Play online (beta)" onPress={() => router.push("/online")} />
         </>
       }
     >
