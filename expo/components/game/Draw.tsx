@@ -51,7 +51,7 @@ function ToolButton({ label, onPress, disabled, selected, children }: { label: s
 }
 
 function ArtistCanvas() {
-  const { game, round, submitDrawing, draft } = useGame();
+  const { game, round, submitDrawing, saveDraft, draft } = useGame();
   const c = useThemeColors();
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height } = useWindowDimensions();
@@ -71,6 +71,7 @@ function ArtistCanvas() {
   const show = (next: Stroke[]) => {
     setStrokes(next);
     draft.current = { key, strokes: next };
+    saveDraft(next);
   };
   const commit = (next: Stroke[]) => {
     setPast((p) => [...p, strokes]);
@@ -208,12 +209,14 @@ function JudgeWaiting() {
   const [done, setDone] = useState(0);
 
   useEffect(() => {
+    if (game?.online) return;
     // Simulated artists lock in one after another.
     const t = done >= total ? setTimeout(artistsDone, 1300) : setTimeout(() => setDone((d) => d + 1), 1500 + done * 450);
     return () => clearTimeout(t);
-  }, [done, total, artistsDone]);
+  }, [done, total, artistsDone, game?.online]);
 
   if (!game || !round) return null;
+  const lockedIn = game.online?.done ?? done;
   return (
     <Screen>
       <PlayHeader label={`Round ${round.number} of ${game.settings.rounds}`} />
@@ -234,13 +237,13 @@ function JudgeWaiting() {
 
       <View className="mt-group flex-row items-end justify-between">
         <View className="flex-row items-baseline gap-stack">
-          <Display size={34}>{`${done} of ${total}`}</Display>
+          <Display size={34}>{`${lockedIn} of ${total}`}</Display>
           <Caption>locked in</Caption>
         </View>
         <Timer deadline={round.deadline} onEnd={artistsDone} />
       </View>
       <View accessibilityRole="progressbar" className="mt-item h-[10px] overflow-hidden rounded-full bg-secondary">
-        <View className="h-[10px] rounded-full bg-primary" style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
+        <View className="h-[10px] rounded-full bg-primary" style={{ width: `${total ? (lockedIn / total) * 100 : 0}%` }} />
       </View>
     </Screen>
   );
@@ -260,15 +263,17 @@ export function SubmittedPhase() {
   const [done, setDone] = useState(Math.min(total, 2));
 
   useEffect(() => {
+    if (game?.online) return;
     // Simulated: the other artists finish, then the judges rate in secret.
     const t = done >= total ? setTimeout(finishRound, 3600) : setTimeout(() => setDone((d) => d + 1), 1300);
     return () => clearTimeout(t);
-  }, [done, total, finishRound]);
+  }, [done, total, finishRound, game?.online]);
 
   if (!game || !round || !you) return null;
   const mine = round.entries.find((e) => e.artistId === you.id);
   const size = Math.min(width, 320);
-  const allIn = done >= total;
+  const lockedIn = game.online?.done ?? done;
+  const allIn = lockedIn >= total || game.phase === "judging";
 
   return (
     <Screen>
@@ -292,7 +297,7 @@ export function SubmittedPhase() {
       <View className="mt-group gap-item">
         <View className="flex-row items-center gap-item">
           <View className="w-[24px] items-center">{allIn ? <Icon name="checkmark" size={20} color={c.primary} /> : <ActivityIndicator color={c.primary} />}</View>
-          <Body className="flex-1">{allIn ? `All ${total} drawings are in` : `${done} of ${total} drawings are in`}</Body>
+          <Body className="flex-1">{allIn ? `All ${total} drawings are in` : `${lockedIn} of ${total} drawings are in`}</Body>
         </View>
         <View className={cn("flex-row items-center gap-item", !allIn && "opacity-40")}>
           <View className="w-[24px] items-center">{allIn ? <ActivityIndicator color={c.primary} /> : <Icon name="eye.slash" size={20} color={c.foreground} />}</View>

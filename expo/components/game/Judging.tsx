@@ -13,7 +13,7 @@ import { Body, Caption, DISPLAY, Display, EntryTag, Icon, PlayHeader, PrimaryBut
 const SCORES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 export function JudgingPhase() {
-  const { game, round, you, rate, finishRound } = useGame();
+  const { game, round, you, rate, finishRound, sendRatings } = useGame();
   const c = useThemeColors();
   const width = useContentWidth();
   const [open, setOpen] = useState<string | null>(null);
@@ -114,6 +114,7 @@ export function JudgingPhase() {
           disabled={!allRated}
           onPress={() => {
             success();
+            sendRatings();
             setSent(true);
           }}
         />

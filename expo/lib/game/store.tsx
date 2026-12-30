@@ -3,6 +3,11 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState, type
 import { doodle, hash, seeded, type Stroke } from "./doodles";
 import { HINT_PICTURES } from "./hints.gen";
 import { pickPrompts, type Category, type Difficulty, type Prompt } from "./prompts";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
+import { supabase } from "@/lib/supabase";
+
+import { useOnline } from "./online";
 import { drawJudges, HINT_COST, hintBlocked, judgeOptionAllowed, scoreRound } from "./rules";
 
 export type Player = { id: string; name: string; isHost: boolean; isYou: boolean; color: string };
@@ -47,6 +52,8 @@ export type Game = {
   totals: Record<string, number>;
   /** Totals as the current round began, before its hints and points. */
   previousTotals: Record<string, number>;
+  /** Set for a real room: the server runs the game, so nothing is simulated. */
+  online?: { done: number };
 };
 
 export const DEFAULT_SETTINGS: Settings = { rounds: 5, judges: 2, drawSeconds: 90, category: "Mix", difficulty: "Mix" };
@@ -155,6 +162,11 @@ type Store = {
   nextRound: () => void;
   rematch: () => void;
   leave: () => void;
+  /** Follow a real room on the server, or stop following it. */
+  connect: (code: string, userId: string) => void;
+  disconnect: () => void;
+  saveDraft: (strokes: Stroke[]) => void;
+  sendRatings: () => void;
 };
 
 const GameContext = createContext<Store | null>(null);
@@ -164,7 +176,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const draft = useRef({ key: "", strokes: [] as Stroke[] });
   const update = useCallback((fn: (g: Game) => Game) => setGame((g) => (g ? fn(g) : g)), []);
 
-  const store = useMemo<Store>(() => {
+  const net = useOnline(SEAT_COLORS, draft);
+
+  const local = useMemo<Store>(() => {
     const you = game?.players.find((p) => p.isYou);
     const round = game?.rounds[game.rounds.length - 1];
     return {
@@ -267,8 +281,41 @@ export function GameProvider({ children }: { children: ReactNode }) {
       rematch: () =>
         update((g) => ({ ...g, session: g.session + 1, phase: "lobby", judgeIds: [], prompts: [], rounds: [], totals: {}, previousTotals: {} })),
       leave: () => setGame(null),
+      connect: net.connect,
+      disconnect: net.disconnect,
+      saveDraft: () => {},
+      sendRatings: () => {},
     };
-  }, [game, update]);
+  }, [game, update, net.connect, net.disconnect]);
+
+  const online = net.game;
+  const store: Store = !online
+    ? local
+    : {
+        ...local,
+        game: online,
+        you: online.players.find((p) => p.isYou),
+        round: online.rounds[0],
+        startGame: () => net.act("start"),
+        beginDrawing: () => net.act("begin"),
+        buyHint: () => {
+          if (hintPicture(online.rounds[0]?.promptId ?? "")) net.act("hint");
+        },
+        saveDraft: (strokes) => net.act("draft", strokes),
+        submitDrawing: (strokes) => net.act("submit", strokes),
+        artistsDone: () => {},
+        finishRound: () => {},
+        rate: net.rate,
+        sendRatings: net.sendRatings,
+        showLeaderboard: net.openBoard,
+        nextRound: () => net.act("next"),
+        rematch: () => net.act("rematch"),
+        leave: () => {
+          supabase.rpc("leave_room", { p_code: online.code }).then(() => {});
+          AsyncStorage.removeItem("online-room").catch(() => {});
+          net.disconnect();
+        },
+      };
 
   return <GameContext.Provider value={store}>{children}</GameContext.Provider>;
 }

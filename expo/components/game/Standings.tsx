@@ -27,13 +27,14 @@ export function LeaderboardPhase() {
       footer={
         <>
           <PrimaryButton
+            disabled={!!game.online && !you.isHost}
             label={last ? "See the winners" : `Start round ${round.number + 1}`}
             onPress={() => {
               impact();
               nextRound();
             }}
           />
-          {!you.isHost && host && !last ? <Caption className="text-center">{`In a live game ${host.name} starts the next round.`}</Caption> : null}
+          {!you.isHost && host && !last ? <Caption className="text-center">{`${host.name} starts the next round.`}</Caption> : null}
         </>
       }
     >
@@ -124,6 +125,7 @@ export function FinalPhase() {
       footer={
         <>
           <PrimaryButton
+            disabled={!!game.online && !you.isHost}
             label="Rematch with everyone"
             onPress={() => {
               impact();
@@ -195,7 +197,7 @@ export function FinalPhase() {
         })}
       </View>
       <JudgeList judges={judges} />
-      {!you.isHost && host ? <Caption className="mt-item text-center">{`A rematch keeps everyone in the room, resets the scores and draws new judges. In a live game ${host.name} sets it up.`}</Caption> : null}
+      {!you.isHost && host ? <Caption className="mt-item text-center">{`A rematch keeps everyone in the room, resets the scores and draws new judges. ${host.name} sets it up.`}</Caption> : null}
     </Screen>
   );
 }

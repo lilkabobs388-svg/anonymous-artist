@@ -34,6 +34,7 @@ export function RolesPhase() {
     <Screen
       footer={
         <PrimaryButton
+          disabled={!!game.online && !you.isHost}
           label="See the prompt"
           onPress={() => {
             impact();

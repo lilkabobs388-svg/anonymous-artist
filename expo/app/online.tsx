@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Text, View } from "react-native";
 
@@ -6,7 +7,7 @@ import { SettingsForm } from "@/components/game/SettingsForm";
 import { Body, Caption, Display, PlayerRow, PrimaryButton, QuietButton, Screen, secondsLabel, TextButton, TileWord } from "@/components/game/ui";
 import { Input } from "@/components/ui/Input";
 import { judgeOptionAllowed, MAX_PLAYERS, MIN_PLAYERS } from "@/lib/game/rules";
-import { DEFAULT_SETTINGS, SEAT_COLORS, type Settings } from "@/lib/game/store";
+import { DEFAULT_SETTINGS, SEAT_COLORS, useGame, type Settings } from "@/lib/game/store";
 import { signIn, supabase } from "@/lib/supabase";
 
 const SAVED = "online-room";
@@ -14,11 +15,14 @@ type Seat = { user_id: string; name: string };
 
 function explain(message: string): string {
   if (message.includes("NO_ROOM")) return "There's no room with that code. Check it with your host.";
+  if (message.includes("IN_GAME")) return "That game has already started.";
   if (message.includes("ROOM_FULL")) return "That room already has 10 players.";
   return "Couldn't reach the game. Check your connection and try again.";
 }
 
 export default function OnlineScreen() {
+  const { game, connect, disconnect } = useGame();
+  const [phase, setPhase] = useState("lobby");
   const [me, setMe] = useState("");
   const [room, setRoom] = useState<string | null>(null);
   const [seats, setSeats] = useState<Seat[]>([]);
@@ -51,7 +55,7 @@ export default function OnlineScreen() {
   const load = useCallback(
     async (current: string) => {
       const [r, p] = await Promise.all([
-        supabase.from("rooms").select("host_id, settings").eq("code", current).maybeSingle(),
+        supabase.from("rooms").select("host_id, settings, phase").eq("code", current).maybeSingle(),
         supabase.from("players").select("user_id, name").eq("room_code", current).order("joined_at"),
       ]);
       if (r.error || p.error) return setError(explain(""));
@@ -59,6 +63,7 @@ export default function OnlineScreen() {
       setError("");
       setHost(r.data.host_id);
       setSettings(r.data.settings);
+      setPhase(r.data.phase);
       setSeats(p.data);
     },
     [forget],
@@ -78,6 +83,26 @@ export default function OnlineScreen() {
       supabase.removeChannel(channel);
     };
   }, [room, load]);
+
+  // The store follows the room from the lobby on, and the play screen opens once the game starts.
+  useEffect(() => {
+    if (!room || !me) return;
+    if (phase === "lobby") disconnect();
+    else {
+      connect(room, me);
+    }
+  }, [phase, room, me, connect, disconnect]);
+
+  // Wait for the first copy of the game before opening the play screen.
+  const ready = !!game?.online && game.phase !== "lobby";
+  useEffect(() => {
+    if (ready && phase !== "lobby") router.replace("/play");
+  }, [ready, phase]);
+
+  const start = async () => {
+    const { error: failed } = await supabase.rpc("act", { p_code: room, p_action: "start", p_data: {} });
+    if (failed) setError(explain(""));
+  };
 
   const enter = async (fn: "create_room" | "join_room") => {
     setBusy(true);
@@ -122,7 +147,7 @@ export default function OnlineScreen() {
         ? `The game needs at least ${MIN_PLAYERS} players.`
         : !judgeOptionAllowed(count, settings.judges)
           ? `Not enough players for ${settings.judges} judges. Pick 2 judges so at least 2 artists draw.`
-          : "Online rounds are coming next.";
+          : null;
     const prompts = [settings.category === "Mix" ? "All categories" : settings.category, settings.difficulty === "Mix" ? "every difficulty" : settings.difficulty.toLowerCase()].join(", ");
     return (
       <Screen
@@ -130,11 +155,11 @@ export default function OnlineScreen() {
         footer={
           isHost ? (
             <>
-              <Caption className="text-center">{blocked}</Caption>
-              <PrimaryButton label="Start the game" disabled onPress={() => {}} />
+              {blocked ? <Caption className="text-center">{blocked}</Caption> : null}
+              <PrimaryButton label="Start the game" disabled={!!blocked} onPress={start} />
             </>
           ) : (
-            <Caption className="text-center">{`Waiting for ${hostName}. Online rounds are coming next.`}</Caption>
+            <Caption className="text-center">{`Waiting for ${hostName} to start.`}</Caption>
           )
         }
       >
