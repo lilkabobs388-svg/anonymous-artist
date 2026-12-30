@@ -225,6 +225,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
           const current = g.rounds[g.rounds.length - 1];
           if (g.phase !== "draw" || !current) return g;
           const total = g.totals.you ?? 0;
+          // Never charge for a hint that has no picture to show.
+          if (!hintPicture(current.promptId)) return g;
           if (hintBlocked({ isJudge: current.judgeIds.includes("you"), total, boughtThisRound: current.hints.includes("you") })) return g;
           return {
             ...g,

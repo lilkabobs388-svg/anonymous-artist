@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 
 import { seeded } from "./doodles";
+import sketches from "./sketches.gen.json";
 import { CATEGORIES, DIFFICULTIES, pickPrompts, PROMPTS } from "./prompts";
 
 test("the library has at least 100 prompts, each with a category and a difficulty", () => {
@@ -32,4 +35,9 @@ test("a chosen category and difficulty are respected, and a long game tops up fr
   }
   const hard = pickPrompts({ category: "Mix", difficulty: "Hard" }, 10, seeded(4));
   expect(hard.every((p) => p.difficulty === "Hard")).toBe(true);
+});
+
+test("every prompt has a hint picture and a sample sketch", () => {
+  const missing = PROMPTS.filter((p) => !existsSync(join(import.meta.dir, "../../assets/hints", `${p.id}.webp`)) || !(p.id in sketches));
+  expect(missing.map((p) => p.id)).toEqual([]);
 });

@@ -21,12 +21,17 @@ for i in ids:
     if not os.path.exists(out):
         Image.open(os.path.join(raw, f"{i}.png")).convert("RGB").resize((640, 640), Image.LANCZOS).save(out, "WEBP", quality=82)
 
-lines = "".join(f'  "{i}": require("../../assets/hints/{i}.webp"),\n' for i in ids)
+# Index every picture in the app, not only this run's, so a partial run unlinks nothing.
+bundled = sorted(f[:-5] for f in os.listdir("assets/hints") if f.endswith(".webp"))
+lines = "".join(f'  "{i}": require("../../assets/hints/{i}.webp"),\n' for i in bundled)
 open("lib/game/hints.gen.ts", "w").write(
     "// Built by scripts/prompt-library/build.py. Do not edit by hand.\n"
     "/* eslint-disable @typescript-eslint/no-require-imports */\n"
     "export const HINT_PICTURES: Record<string, number> = {\n" + lines + "};\n"
 )
-sketches = {i: trace(os.path.join(raw, f"{i}.png")) for i in ids}
-json.dump(sketches, open("lib/game/sketches.gen.json", "w"), separators=(",", ":"))
-print(len(ids), "hint pictures and sketches,", os.path.getsize("lib/game/sketches.gen.json") // 1024, "KB of strokes")
+SKETCHES = "lib/game/sketches.gen.json"
+sketches = json.load(open(SKETCHES)) if os.path.exists(SKETCHES) else {}
+sketches.update({i: trace(os.path.join(raw, f"{i}.png")) for i in ids})
+sketches = {i: sketches[i] for i in bundled if i in sketches}
+json.dump(sketches, open(SKETCHES, "w"), separators=(",", ":"))
+print(len(ids), "new,", len(bundled), "bundled,", os.path.getsize("lib/game/sketches.gen.json") // 1024, "KB of strokes")

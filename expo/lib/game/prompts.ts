@@ -89,7 +89,7 @@ const LIBRARY: Record<Category, Record<Difficulty, string[]>> = {
     ],
   },
   Fantasy: {
-    Easy: ["A dragon", "A unicorn", "A ghost", "A wizard's hat", "A mermaid", "A robot", "An alien"],
+    Easy: ["A dragon", "A unicorn", "A ghost", "A wizard's hat", "A whale", "A robot", "An alien"],
     Medium: [
       "A snowman at the beach",
       "A dragon toasting a marshmallow",
@@ -105,7 +105,7 @@ const LIBRARY: Record<Category, Record<Difficulty, string[]>> = {
       "A pirate ship sailing through space",
       "A giant playing with a train set",
       "A superhero doing laundry",
-      "A mermaid at the dentist",
+      "A crocodile at the dentist",
     ],
   },
 };

@@ -53,6 +53,12 @@ export default function HintScreen() {
           <Caption>{`A reference picture from the game's library, never another player's drawing. ${HINT_COST} points spent; you now have ${formatPoints(total)}.`}</Caption>
           <PrimaryButton label="Back to my drawing" onPress={close} />
         </View>
+      ) : !hintPicture(round.promptId) ? (
+        <View className="gap-item">
+          <Display size={28}>No hint for this one</Display>
+          <Body className="text-muted-foreground">There is no reference picture for this prompt. No points were spent.</Body>
+          <PrimaryButton label="Back to my drawing" onPress={close} />
+        </View>
       ) : blocked === "judge" ? (
         <View className="gap-item">
           <Display size={28}>Hints are for artists</Display>
