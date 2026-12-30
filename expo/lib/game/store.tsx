@@ -59,7 +59,7 @@ export const JUDGE_CHOICES = [2, 3];
 export const TIME_CHOICES = [30, 60, 90, 120];
 
 // One hue family per seat at a shared lightness, so no colour outranks another.
-const SEAT_COLORS = ["#D4553F", "#2E9A6A", "#8A5FD0", "#C9781E", "#2A93A8", "#CF4F93", "#5E8F23", "#B5568C", "#3F7FD0", "#A8742A", "#4A9E8E", "#9A62B8"];
+export const SEAT_COLORS = ["#D4553F", "#2E9A6A", "#8A5FD0", "#C9781E", "#2A93A8", "#CF4F93", "#5E8F23", "#B5568C", "#3F7FD0", "#A8742A", "#4A9E8E", "#9A62B8"];
 const FRIENDS = ["Maya", "Theo", "Priya", "Jonah", "Ines", "Kofi", "Lena", "Mateo", "Suki", "Arlo", "Nadia"];
 
 function roomCode(): string {

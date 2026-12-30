@@ -2,8 +2,11 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useState } from "react";
 import { Text, View } from "react-native";
 
-import { Body, Caption, Display, PrimaryButton, QuietButton, Screen, TileWord } from "@/components/game/ui";
+import { SettingsForm } from "@/components/game/SettingsForm";
+import { Body, Caption, Display, PlayerRow, PrimaryButton, QuietButton, Screen, secondsLabel, TextButton, TileWord } from "@/components/game/ui";
 import { Input } from "@/components/ui/Input";
+import { judgeOptionAllowed, MAX_PLAYERS, MIN_PLAYERS } from "@/lib/game/rules";
+import { DEFAULT_SETTINGS, SEAT_COLORS, type Settings } from "@/lib/game/store";
 import { signIn, supabase } from "@/lib/supabase";
 
 const SAVED = "online-room";
@@ -20,6 +23,7 @@ export default function OnlineScreen() {
   const [room, setRoom] = useState<string | null>(null);
   const [seats, setSeats] = useState<Seat[]>([]);
   const [host, setHost] = useState("");
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
@@ -47,13 +51,14 @@ export default function OnlineScreen() {
   const load = useCallback(
     async (current: string) => {
       const [r, p] = await Promise.all([
-        supabase.from("rooms").select("host_id").eq("code", current).maybeSingle(),
+        supabase.from("rooms").select("host_id, settings").eq("code", current).maybeSingle(),
         supabase.from("players").select("user_id, name").eq("room_code", current).order("joined_at"),
       ]);
       if (r.error || p.error) return setError(explain(""));
       if (!r.data) return forget();
       setError("");
       setHost(r.data.host_id);
+      setSettings(r.data.settings);
       setSeats(p.data);
     },
     [forget],
@@ -96,21 +101,82 @@ export default function OnlineScreen() {
     forget();
   };
 
+  const change = async (patch: Partial<Settings>) => {
+    const next = { ...settings, ...patch };
+    setSettings(next);
+    const { error: failed } = await supabase.rpc("update_settings", { p_code: room, p_settings: next });
+    if (failed && room) {
+      await load(room);
+      setError(explain(""));
+    }
+  };
+
   const problem = error ? <Text className="mt-stack text-[15px] font-semibold text-destructive">{error}</Text> : null;
 
   if (room) {
+    const count = seats.length;
+    const isHost = me === host;
+    const hostName = seats.find((p) => p.user_id === host)?.name ?? "The host";
+    const blocked =
+      count < MIN_PLAYERS
+        ? `The game needs at least ${MIN_PLAYERS} players.`
+        : !judgeOptionAllowed(count, settings.judges)
+          ? `Not enough players for ${settings.judges} judges. Pick 2 judges so at least 2 artists draw.`
+          : "Online rounds are coming next.";
+    const prompts = [settings.category === "Mix" ? "All categories" : settings.category, settings.difficulty === "Mix" ? "every difficulty" : settings.difficulty.toLowerCase()].join(", ");
     return (
-      <Screen underHeader footer={<QuietButton label="Leave the room" onPress={leave} />}>
-        <Caption>Room code</Caption>
-        <TileWord word={room} label={`Room code ${room}`} />
-        <Display size={28}>{`${seats.length} of 10 players`}</Display>
-        {seats.map((s) => (
-          <Body key={s.user_id} className="mt-stack">
-            {`${s.name}${s.user_id === me ? " (you)" : ""}${s.user_id === host ? " · host" : ""}`}
-          </Body>
-        ))}
-        <Caption className="mt-group">Online rounds are the next step. This tests joining and the live lobby.</Caption>
+      <Screen
+        underHeader
+        footer={
+          isHost ? (
+            <>
+              <Caption className="text-center">{blocked}</Caption>
+              <PrimaryButton label="Start the game" disabled onPress={() => {}} />
+            </>
+          ) : (
+            <Caption className="text-center">{`Waiting for ${hostName}. Online rounds are coming next.`}</Caption>
+          )
+        }
+      >
+        <Caption className="font-semibold">Room code</Caption>
+        <View className="mt-item flex-row">
+          <TileWord word={room} size={60} label={`Room code ${room.split("").join(" ")}`} />
+        </View>
+        <Body className="mt-inset text-muted-foreground">Friends join on their own phones with this code and a name.</Body>
+
+        <View className="mt-group flex-row items-baseline justify-between">
+          <Display size={28}>Players</Display>
+          <Caption>{`${count} of ${MAX_PLAYERS}`}</Caption>
+        </View>
+        <View className="mt-stack">
+          {seats.map((p, i) => (
+            <PlayerRow
+              key={p.user_id}
+              player={{ id: p.user_id, name: p.name, isHost: p.user_id === host, isYou: p.user_id === me, color: SEAT_COLORS[i % SEAT_COLORS.length] }}
+              last={i === count - 1}
+              trailing={p.user_id === host ? <Text className="text-[15px] font-bold text-primary">Host</Text> : undefined}
+            />
+          ))}
+        </View>
+
+        <View className="mt-group gap-item">
+          <Display size={28}>This game</Display>
+          {isHost ? (
+            <SettingsForm players={count} value={settings} onChange={change} />
+          ) : (
+            <View className="gap-inline">
+              <Body>{`${settings.rounds} rounds`}</Body>
+              <Body>{`${settings.judges} judges for the whole game, drawn at random`}</Body>
+              <Body>{`${secondsLabel(settings.drawSeconds)} to draw`}</Body>
+              <Body>{`Prompts: ${prompts}`}</Body>
+              <Caption className="mt-inline">{`${hostName} set this up as the host.`}</Caption>
+            </View>
+          )}
+        </View>
         {problem}
+        <View className="mt-group items-center">
+          <TextButton label="Leave the room" onPress={leave} />
+        </View>
       </Screen>
     );
   }
