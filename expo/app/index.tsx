@@ -2,7 +2,7 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 
-import { Body, Caption, Display, Icon, PrimaryButton, QuietButton, Screen, TextButton, Tile } from "@/components/game/ui";
+import { Body, Caption, Display, Icon, PrimaryButton, QuietButton, Screen, Tile } from "@/components/game/ui";
 import { useGame } from "@/lib/game/store";
 import { useThemeColors } from "@/lib/theme";
 
@@ -20,9 +20,8 @@ export default function HomeScreen() {
     <Screen
       footer={
         <>
-          <PrimaryButton label="Create a room" onPress={() => router.push("/create")} />
-          <QuietButton label="Join with a code" onPress={() => router.push("/join")} />
-          <TextButton label="Play online (beta)" onPress={() => router.push("/online")} />
+          <PrimaryButton label="Create a room" onPress={() => router.push("/online?mode=create")} />
+          <QuietButton label="Join a room" onPress={() => router.push("/online?mode=join")} />
         </>
       }
     >
@@ -35,7 +34,7 @@ export default function HomeScreen() {
       {game ? (
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.push(game.phase === "lobby" ? "/lobby" : "/play")}
+          onPress={() => router.push("/online")}
           className="mt-group min-h-[60px] flex-row items-center gap-item rounded-card bg-secondary px-inset active:opacity-70"
         >
           <View className="flex-1">
@@ -53,10 +52,6 @@ export default function HomeScreen() {
             <Body className="flex-1">{step}</Body>
           </View>
         ))}
-      </View>
-
-      <View className="mt-inset items-start">
-        <TextButton label="Rules still being decided" onPress={() => router.push("/questions")} />
       </View>
     </Screen>
   );

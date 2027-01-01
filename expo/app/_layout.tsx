@@ -108,9 +108,6 @@ export default function RootLayout() {
                         contentStyle: { backgroundColor: colors.background },
                       }}
                     >
-                      <Stack.Screen name="create" options={{ ...pushed, title: "Create a room" }} />
-                      <Stack.Screen name="join" options={{ ...pushed, title: "Join a room" }} />
-                      <Stack.Screen name="questions" options={{ ...pushed, title: "Open questions" }} />
                       <Stack.Screen
                         name="hint"
                         options={{ ...pushed, title: "Hint", presentation: "formSheet", sheetAllowedDetents: "fitToContents", sheetGrabberVisible: true }}

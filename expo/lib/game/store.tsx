@@ -11,7 +11,8 @@ import { useOnline } from "./online";
 import { drawJudges, HINT_COST, hintBlocked, judgeOptionAllowed, scoreRound } from "./rules";
 
 export type Player = { id: string; name: string; isHost: boolean; isYou: boolean; color: string };
-export type Settings = { rounds: number; judges: number; drawSeconds: number; category: Category | "Mix"; difficulty: Difficulty | "Mix" };
+export type Settings = { rounds: number; judges: number; names?: "own" | "random";
+  drawSeconds: number; category: Category | "Mix"; difficulty: Difficulty | "Mix" };
 export type Entry = {
   artistId: string;
   /** Neutral tag shown while judging; shuffled, so it says nothing about who drew it or when. */

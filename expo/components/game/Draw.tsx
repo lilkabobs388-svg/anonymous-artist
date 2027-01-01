@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 import { DrawingView, Sketchpad } from "./Canvas";
 import { useContentWidth } from "./layout";
-import { Body, Caption, Display, Icon, InkText, Paper, PlayHeader, PrimaryButton, RoleBadge, Screen } from "./ui";
+import { Body, Caption, Display, Icon, InkText, Paper, PlayHeader, PrimaryButton, RoleBadge, Screen, TextButton } from "./ui";
 
 const COLORS = Object.entries(MARKERS);
 const BRUSHES = [
@@ -92,6 +92,7 @@ function ArtistCanvas() {
     setPast((p) => [...p, strokes]);
     show(next);
   };
+  const [asking, setAsking] = useState(false);
   const submit = () => {
     success();
     draft.current = { key: "", strokes: [] };
@@ -99,7 +100,13 @@ function ArtistCanvas() {
   };
 
   return (
-    <Screen scroll={false} footer={<PrimaryButton label="Submit drawing" onPress={submit} />}>
+    <Screen scroll={false} footer={asking ? (
+      <>
+        <Body className="text-center">Are you sure you want to give in to the judges?</Body>
+        <PrimaryButton label="Yes, submit it" onPress={submit} />
+        <TextButton label="Keep drawing" onPress={() => setAsking(false)} />
+      </>
+    ) : <PrimaryButton label="Submit drawing" onPress={() => setAsking(true)} />}>
       <PlayHeader
         label={`Round ${round.number} of ${game.settings.rounds} · ${formatPoints(points)} pts`}
         action={

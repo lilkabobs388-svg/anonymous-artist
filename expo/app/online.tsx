@@ -1,10 +1,10 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Text, View } from "react-native";
 
 import { SettingsForm } from "@/components/game/SettingsForm";
-import { Body, Caption, Display, PlayerRow, PrimaryButton, QuietButton, Screen, secondsLabel, TextButton, TileWord } from "@/components/game/ui";
+import { Body, Caption, Chips, Display, PlayerRow, PrimaryButton, QuietButton, Screen, secondsLabel, TextButton, TileWord } from "@/components/game/ui";
 import { Input } from "@/components/ui/Input";
 import { judgeOptionAllowed, MAX_PLAYERS, MIN_PLAYERS } from "@/lib/game/rules";
 import { DEFAULT_SETTINGS, SEAT_COLORS, useGame, type Settings } from "@/lib/game/store";
@@ -22,6 +22,7 @@ function explain(message: string): string {
 
 export default function OnlineScreen() {
   const { game, connect, disconnect } = useGame();
+  const joining = useLocalSearchParams<{ mode?: string }>().mode === "join";
   const [phase, setPhase] = useState("lobby");
   const [me, setMe] = useState("");
   const [room, setRoom] = useState<string | null>(null);
@@ -83,6 +84,19 @@ export default function OnlineScreen() {
       supabase.removeChannel(channel);
     };
   }, [room, load]);
+
+  // A removed player gets no live update, so the lobby also checks every few seconds.
+  useEffect(() => {
+    if (!room || phase !== "lobby") return;
+    const timer = setInterval(() => load(room), 3000);
+    return () => clearInterval(timer);
+  }, [room, phase, load]);
+
+  const kick = async (id: string) => {
+    const { error: failed } = await supabase.rpc("kick", { p_code: room, p_user: id });
+    if (failed) return setError(explain(""));
+    if (room) load(room);
+  };
 
   // The store follows the room from the lobby on, and the play screen opens once the game starts.
   useEffect(() => {
@@ -179,7 +193,7 @@ export default function OnlineScreen() {
               key={p.user_id}
               player={{ id: p.user_id, name: p.name, isHost: p.user_id === host, isYou: p.user_id === me, color: SEAT_COLORS[i % SEAT_COLORS.length] }}
               last={i === count - 1}
-              trailing={p.user_id === host ? <Text className="text-[15px] font-bold text-primary">Host</Text> : undefined}
+              trailing={p.user_id === host ? <Text className="text-[15px] font-bold text-primary">Host</Text> : isHost ? <TextButton label="Remove" onPress={() => kick(p.user_id)} /> : undefined}
             />
           ))}
         </View>
@@ -187,7 +201,10 @@ export default function OnlineScreen() {
         <View className="mt-group gap-item">
           <Display size={28}>This game</Display>
           {isHost ? (
+            <>
+            <Chips label="Player names" options={[{ value: "own", label: "Their own" }, { value: "random", label: "Random" }]} value={settings.names ?? "own"} onChange={(names) => change({ names })} />
             <SettingsForm players={count} value={settings} onChange={change} />
+            </>
           ) : (
             <View className="gap-inline">
               <Body>{`${settings.rounds} rounds`}</Body>
@@ -212,16 +229,21 @@ export default function OnlineScreen() {
       underHeader
       footer={
         <>
-          <PrimaryButton label="Create a room" disabled={!named} onPress={() => enter("create_room")} />
-          <QuietButton label="Join with this code" disabled={!named || code.length !== 4} onPress={() => enter("join_room")} />
+          {joining ? (
+            <PrimaryButton label="Join the room" disabled={!named || code.length !== 4} onPress={() => enter("join_room")} />
+          ) : (
+            <PrimaryButton label="Create a room" disabled={!named} onPress={() => enter("create_room")} />
+          )}
         </>
       }
     >
-      <Display size={38}>Play online</Display>
+      <Display size={38}>{joining ? "Join a room" : "Create a room"}</Display>
       <View className="mt-group gap-stack">
         <Caption className="font-semibold">Your name</Caption>
         <Input value={name} onChangeText={setName} maxLength={16} autoCorrect={false} placeholder="What friends call you" className="min-h-[52px] text-[17px]" />
-        <Caption className="font-semibold">Room code (to join)</Caption>
+        {joining ? (
+          <>
+        <Caption className="font-semibold">Room code</Caption>
         <Input
           value={code}
           onChangeText={(t) => setCode(t.replace(/[^a-z]/gi, "").toUpperCase())}
@@ -231,6 +253,8 @@ export default function OnlineScreen() {
           placeholder="ABCD"
           className="min-h-[60px] text-[28px] font-bold tracking-[6px]"
         />
+          </>
+        ) : null}
       </View>
       {problem}
     </Screen>

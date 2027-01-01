@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { useGame } from "@/lib/game/store";
 import { router } from "expo-router";
 import { type AndroidSymbol, type SFSymbol, SymbolView } from "expo-symbols";
 import type { ReactNode } from "react";
@@ -117,12 +119,26 @@ export function Screen({ children, footer, underHeader = false, scroll = true }:
 }
 
 /** The top line of every game screen: where the game stands, and the way out to the home screen. */
+function LeaveX() {
+  const { leave } = useGame();
+  const [asking, setAsking] = useState(false);
+  return asking ? (
+    <View className="flex-row gap-item">
+      <TextButton label="Leave game" onPress={() => { leave(); router.replace("/"); }} />
+      <TextButton label="Stay" onPress={() => setAsking(false)} />
+    </View>
+  ) : (
+    <TextButton label="✕" onPress={() => setAsking(true)} />
+  );
+}
+
 export function PlayHeader({ label, action }: { label: string; action?: ReactNode }) {
   const c = useThemeColors();
   return (
     <View className="mb-stack flex-row items-center justify-between">
       <RNText className="flex-1 text-[15px] font-semibold text-muted-foreground">{label}</RNText>
       {action}
+      <LeaveX />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Step out to the home screen"

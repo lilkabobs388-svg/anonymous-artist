@@ -10,7 +10,7 @@ import { useGame } from "@/lib/game/store";
 export default function PlayScreen() {
   const { game, round } = useGame();
   if (!game) return <Redirect href="/" />;
-  if (game.phase === "lobby") return <Redirect href={game.online ? "/online" : "/lobby"} />;
+  if (game.phase === "lobby") return <Redirect href={game.online ? "/online" : "/online"} />;
   // Keyed by round so each round's screens start fresh.
   const key = `${game.session}-${round?.number}`;
   switch (game.phase) {
